@@ -16,7 +16,7 @@
 	"environment": "*",
 	"entrypoints": {
 		"main": [
-			"com.modid.PlayerRender"
+			"com.modid.PlayerRenderMod"
 		],
 		"client": [
 			"com.modid.client.PlayerRenderClient"

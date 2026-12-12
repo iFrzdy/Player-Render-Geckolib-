@@ -40,6 +40,34 @@ public class PlayerHandItemsLayer<R extends GeoRenderState> extends BlockAndItem
     private static final float EXTRA_Y = 0f;
     private static final float EXTRA_Z = 0f;
 
+    /**
+     * El escudo tiene frente y dorso, así que se nota si queda al revés. Estos interruptores controlan la orientación
+     * en cada mano. Si el escudo se ve invertido en una mano, cambiá el valor de esa mano (true <-> false).
+     *
+     * FLIP_SHIELD_*  = true  -> el escudo se gira 180° y se corre hacia atrás (+0.25 en Z)
+     * FLIP_SHIELD_*  = false -> el escudo queda sin girar y se corre hacia adelante (-0.25 en Z)
+     *
+     * Con los valores de abajo queda igual que en la versión original del layer.
+     */
+    private static final boolean FLIP_SHIELD_RIGHT = false;
+    private static final boolean FLIP_SHIELD_LEFT = true;
+
+    /**
+     * Posición del escudo en cada mano, en bloques (1/16 = 1 píxel). Se aplica en el sistema de coordenadas del jugador,
+     * antes de las rotaciones del ítem, así que los ejes son los del cuerpo:
+     *   X = lateral   (+X es hacia la IZQUIERDA del jugador, -X hacia la derecha)
+     *   Y = arriba (+) / abajo (-)
+     *   Z = adelante / atrás
+     * Para sacar el escudo del cuerpo: en la mano izquierda probá X positivo (ej. 0.1875), y en la derecha X negativo.
+     * Si se mueve para el lado contrario, cambiá el signo.
+     */
+    private static final float SHIELD_RIGHT_X = 0f;
+    private static final float SHIELD_RIGHT_Y = 0f;
+    private static final float SHIELD_RIGHT_Z = 0f;
+    private static final float SHIELD_LEFT_X = 0f;
+    private static final float SHIELD_LEFT_Y = 0f;
+    private static final float SHIELD_LEFT_Z = 0f;
+
     public PlayerHandItemsLayer(GeoRenderer<PlayerGeoAnimatable, Player, R> renderer) {
         super(renderer);
     }
@@ -65,7 +93,7 @@ public class PlayerHandItemsLayer<R extends GeoRenderState> extends BlockAndItem
 
         ItemDisplayContext context = switch (slot) {
             case MAINHAND -> mainHandArm == HumanoidArm.RIGHT ? ItemDisplayContext.THIRD_PERSON_RIGHT_HAND : ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
-            case OFFHAND -> mainHandArm == HumanoidArm.RIGHT ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.FIRST_PERSON_RIGHT_HAND;
+            case OFFHAND -> mainHandArm == HumanoidArm.RIGHT ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND;
             default -> ItemDisplayContext.NONE;
         };
 
@@ -76,6 +104,7 @@ public class PlayerHandItemsLayer<R extends GeoRenderState> extends BlockAndItem
     /**
      * Guarda en el estado de render lo que el jugador tiene en las manos. Después del cuadro no se vuelve a leer la entidad.
      */
+    @SuppressWarnings("unchecked")
     @Override
     public void addRenderData(PlayerGeoAnimatable animatable, Player player, R renderState) {
         EnumMap<EquipmentSlot, ItemStack> equipment = renderState.getOrDefaultGeckolibData(DataTickets.EQUIPMENT_BY_SLOT, new EnumMap<>(EquipmentSlot.class));
@@ -90,20 +119,38 @@ public class PlayerHandItemsLayer<R extends GeoRenderState> extends BlockAndItem
     @Override
     protected void renderStackForBone(PoseStack poseStack, GeoBone bone, ItemStack stack, ItemDisplayContext displayContext, R renderState,
                                       MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
+        boolean isShield = stack.getItem() instanceof ShieldItem;
+
+        // Ajuste de posición del escudo por mano (ver SHIELD_*). Va antes de las rotaciones del ítem.
+        if (isShield && displayContext == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND) {
+            poseStack.translate(SHIELD_RIGHT_X, SHIELD_RIGHT_Y, SHIELD_RIGHT_Z);
+        } else if (isShield && displayContext == ItemDisplayContext.THIRD_PERSON_LEFT_HAND) {
+            poseStack.translate(SHIELD_LEFT_X, SHIELD_LEFT_Y, SHIELD_LEFT_Z);
+        }
+
         if (displayContext == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND) {
             poseStack.mulPose(Axis.XN.rotationDegrees(90f));
             poseStack.translate(0, 0.125f, -0.0625f);
 
-            if (stack.getItem() instanceof ShieldItem) {
-                poseStack.translate(0, 0.125, -0.25);
+            if (isShield) {
+                if (FLIP_SHIELD_RIGHT) {
+                    poseStack.translate(0, 0.150, 0.25);
+                    poseStack.mulPose(Axis.YP.rotationDegrees(180));
+                } else {
+                    poseStack.translate(0, 0.150, -0.25);
+                }
             }
         } else if (displayContext == ItemDisplayContext.THIRD_PERSON_LEFT_HAND) {
             poseStack.mulPose(Axis.XP.rotationDegrees(-90f));
-            poseStack.translate(0, 0.125f, -0.0625f);
+            poseStack.translate(0, 0.150f, -0.0625f);
 
-            if (stack.getItem() instanceof ShieldItem) {
-                poseStack.translate(0, 0.125, 0.25);
-                poseStack.mulPose(Axis.YP.rotationDegrees(180));
+            if (isShield) {
+                if (FLIP_SHIELD_LEFT) {
+                    poseStack.translate(0, 0.150, 0.25);
+                    poseStack.mulPose(Axis.YP.rotationDegrees(180));
+                } else {
+                    poseStack.translate(0, 0.150, -0.25);
+                }
             }
         }
 
